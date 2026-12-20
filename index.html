@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Event Hub Chat</title>
+  <style>
+    :root {
+      --bg: #f4f4f5;
+      --surface: #ffffff;
+      --surface-2: #e4e4e7;
+      --text: #18181b;
+      --text-muted: #71717a;
+      --border: #e4e4e7;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --overlay: rgba(0, 0, 0, 0.45);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #09090b;
+        --surface: #18181b;
+        --surface-2: #27272a;
+        --text: #f4f4f5;
+        --text-muted: #a1a1aa;
+        --border: #27272a;
+        --primary: #3b82f6;
+        --primary-hover: #2563eb;
+        --danger: #ef4444;
+        --overlay: rgba(0, 0, 0, 0.7);
+      }
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 0; }
+    
+    body {
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      height: 100%;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      z-index: 10;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 20px;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon-btn:hover { background: var(--surface-2); }
+
+    .header-info { flex: 1; min-width: 0; }
+    .header-title {
+      font-weight: 700;
+      font-size: 16px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--surface-2);
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .badge.rw { background: rgba(37, 99, 235, 0.15); color: var(--primary); }
+    .header-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #71717a; display: inline-block; }
+    .dot.on { background: #22c55e; }
+
+    /* Chat Area */
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .msg {
+      padding: 8px 12px;
+      border-radius: 12px;
+      max-width: 82%;
+      word-break: break-word;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .msg.me {
+      background: var(--primary);
+      color: #fff;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.other {
+      background: var(--surface-2);
+      color: var(--text);
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+    }
+    .msg.sys {
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      align-self: center;
+      text-align: center;
+      padding: 4px 8px;
+    }
+    .meta { font-size: 11px; opacity: 0.75; margin-bottom: 2px; font-weight: 600; }
+
+    /* Input Footer */
+    .footer {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      background: var(--surface);
+    }
+    input, select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+    #msgInput { flex: 1; }
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); }
+    .btn-danger { background: var(--danger); color: #fff; }
+
+    /* Drawer Menu (3 que) */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--overlay);
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 290px;
+      max-width: 82vw;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      z-index: 30;
+      transform: translateX(-100%);
+      transition: transform 0.22s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .drawer.open { transform: translateX(0); }
+
+    .drawer-head {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .drawer-head label { font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 6px; }
+    .drawer-head input { width: 100%; }
+
+    .room-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .room-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .room-item:hover { background: var(--surface-2); }
+    .room-item.active {
+      background: rgba(59, 130, 246, 0.12);
+      border-color: var(--primary);
+    }
+    .room-info { min-width: 0; flex: 1; }
+    .room-name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .room-id { font-size: 12px; color: var(--text-muted); font-family: monospace; margin-top: 2px; }
+
+    .drawer-foot {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .drawer-foot .btn { width: 100%; }
+
+    /* Modal Add/Edit Room */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--overlay);
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 360px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal h3 { font-size: 16px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 12px; color: var(--text-muted); }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+    .ro-share {
+      font-size: 11px;
+      background: var(--bg);
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px dashed var(--border);
+      word-break: break-all;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <header>
+    <button class="icon-btn" onclick="toggleDrawer(true)" title="Danh sách phòng">☰</button>
+    <div class="header-info">
+      <div class="header-title">
+        <span id="curName">Chưa chọn phòng</span>
+        <span id="curRole" class="badge" style="display:none;">RW</span>
+      </div>
+      <div class="header-sub">
+        <span id="statusDot" class="dot"></span>
+        <span id="curMaskedId">Mở menu ☰ để chọn phòng</span>
+      </div>
+    </div>
+    <button class="icon-btn" id="copyRoBtn" onclick="copyRoKey()" title="Copy mã chỉ đọc (ro_)" style="display:none; font-size:15px;">📋</button>
+  </header>
+
+  <!-- Chat messages -->
+  <div id="chat"></div>
+
+  <!-- Input -->
+  <div class="footer">
+    <input id="msgInput" placeholder="Nhập tin nhắn..." disabled onkeydown="if(event.key==='Enter') sendMsg()" />
+    <button id="sendBtn" class="btn" onclick="sendMsg()" disabled>Gửi</button>
+  </div>
+</div>
+
+<!-- Drawer (Menu 3 que) -->
+<div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleDrawer(false)"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <label>Tên hiển thị của bạn</label>
+    <input id="nickInput" placeholder="Nhập tên..." onchange="saveNick()" />
+  </div>
+  <div class="room-list" id="roomList"></div>
+  <div class="drawer-foot">
+    <button class="btn" onclick="openModal()">+ Thêm phòng mới</button>
+  </div>
+</aside>
+
+<!-- Modal Add/Edit Room -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <h3 id="modalTitle">Thêm phòng</h3>
+    <div class="field">
+      <label>Tên gợi nhớ</label>
+      <input id="fName" placeholder="VD: Phòng Team, Bot Log..." />
+    </div>
+    <div class="field">
+      <label>ID phòng gốc hoặc mã ro_...</label>
+      <input id="fKey" placeholder="VD: phong123 hoặc ro_9af15b..." oninput="updateRoPreview()" />
+    </div>
+    <div class="field">
+      <label>Quyền truy cập</label>
+      <select id="fRole" onchange="updateRoPreview()">
+        <option value="rw">Đọc & Ghi (rw)</option>
+        <option value="ro">Chỉ đọc (ro)</option>
+      </select>
+    </div>
+    <div id="roPreview" class="ro-share" onclick="copyPreviewRo()" style="display:none;"></div>
+    <div class="modal-actions">
+      <button id="deleteBtn" class="btn btn-danger" onclick="deleteRoom()" style="margin-right:auto; display:none;">Xóa</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Hủy</button>
+      <button class="btn" onclick="saveRoom()">Lưu & Vào</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const WS_URL = "wss://event-hub.hrv-clan.workers.dev";
+  let rooms = JSON.parse(localStorage.getItem("eh_rooms") || "[]");
+  let activeId = localStorage.getItem("eh_active") || null;
+  let editingId = null;
+  let ws = null;
+  let pingTimer = null;
+
+  // Khởi tạo dữ liệu mẫu lần đầu nếu trống
+  if (rooms.length === 0) {
+    rooms = [{ id: crypto.randomUUID(), name: "Phòng Demo", key: "demo", role: "rw" }];
+    saveState();
+  }
+
+  document.getElementById("nickInput").value = localStorage.getItem("eh_nick") || "User";
+
+  function saveNick() {
+    localStorage.setItem("eh_nick", document.getElementById("nickInput").value.trim() || "User");
+  }
+
+  function saveState() {
+    localStorage.setItem("eh_rooms", JSON.stringify(rooms));
+    if (activeId) localStorage.setItem("eh_active", activeId);
+  }
+
+  // Che một nửa ID bằng dấu ***
+  function maskId(str) {
+    if (!str) return "";
+    if (str.length <= 3) return str[0] + "**";
+    const visible = Math.ceil(str.length / 2);
+    return str.slice(0, visible) + "*".repeat(Math.min(str.length - visible, 8));
+  }
+
+  async function sha256(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function toggleDrawer(open) {
+    document.getElementById("drawer").classList.toggle("open", open);
+    document.getElementById("drawerBackdrop").classList.toggle("open", open);
+    if (open) renderRooms();
+  }
+
+  function renderRooms() {
+    const list = document.getElementById("roomList");
+    list.innerHTML = "";
+    rooms.forEach(r => {
+      const div = document.createElement("div");
+      div.className = "room-item" + (r.id === activeId ? " active" : "");
+      div.onclick = () => {
+        selectRoom(r.id);
+        toggleDrawer(false);
+      };
+      div.innerHTML = `
+        <div class="room-info">
+          <div class="room-name">${escapeHtml(r.name)} <span class="badge ${r.role}">${r.role}</span></div>
+          <div class="room-id">${escapeHtml(maskId(r.key))}</div>
+        </div>
+        <button class="icon-btn" style="font-size:14px;" title="Sửa phòng" onclick="event.stopPropagation(); openModal('${r.id}')">✏️</button>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  }
+
+  async function openModal(id = null) {
+    editingId = id;
+    const delBtn = document.getElementById("deleteBtn");
+    if (id) {
+      const r = rooms.find(x => x.id === id);
+      document.getElementById("modalTitle").textContent = "Chỉnh sửa phòng";
+      document.getElementById("fName").value = r.name;
+      document.getElementById("fKey").value = r.key;
+      document.getElementById("fRole").value = r.role;
+      delBtn.style.display = "block";
+    } else {
+      document.getElementById("modalTitle").textContent = "Thêm phòng mới";
+      document.getElementById("fName").value = "";
+      document.getElementById("fKey").value = "";
+      document.getElementById("fRole").value = "rw";
+      delBtn.style.display = "none";
+    }
+    await updateRoPreview();
+    document.getElementById("modalBackdrop").classList.add("open");
+  }
+
+  function closeModal() {
+    document.getElementById("modalBackdrop").classList.remove("open");
+  }
+
+  async function updateRoPreview() {
+    const key = document.getElementById("fKey").value.trim();
+    const role = document.getElementById("fRole").value;
+    const box = document.getElementById("roPreview");
+    if (!key) { box.style.display = "none"; return; }
+
+    const roKey = key.startsWith("ro_") ? key : "ro_" + await sha256(key);
+    box.style.display = "block";
+    box.dataset.ro = roKey;
+    box.innerHTML = `Mã chỉ đọc (bấm để copy):<br><b>${roKey}</b>`;
+  }
+
+  function copyPreviewRo() {
+    const ro = document.getElementById("roPreview").dataset.ro;
+    if (ro) {
+      navigator.clipboard.writeText(ro);
+      alert("Đã copy mã RO!");
+    }
+  }
+
+  async function copyRoKey() {
+    const r = rooms.find(x => x.id === activeId);
+    if (!r) return;
+    const roKey = r.key.startsWith("ro_") ? r.key : "ro_" + await sha256(r.key);
+    navigator.clipboard.writeText(roKey);
+    addLog("Đã copy mã chỉ đọc (ro_) vào bộ nhớ tạm");
+  }
+
+  function saveRoom() {
+    const name = document.getElementById("fName").value.trim() || "Phòng không tên";
+    const key = document.getElementById("fKey").value.trim();
+    const role = document.getElementById("fRole").value;
+    if (!key) return alert("Vui lòng nhập ID phòng!");
+
+    if (editingId) {
+      const idx = rooms.findIndex(x => x.id === editingId);
+      if (idx !== -1) rooms[idx] = { ...rooms[idx], name, key, role };
+      activeId = editingId;
+    } else {
+      const newRoom = { id: crypto.randomUUID(), name, key, role };
+      rooms.push(newRoom);
+      activeId = newRoom.id;
+    }
+
+    saveState();
+    closeModal();
+    toggleDrawer(false);
+    selectRoom(activeId);
+  }
+
+  function deleteRoom() {
+    if (!editingId) return;
+    rooms = rooms.filter(x => x.id !== editingId);
+    if (activeId === editingId) {
+      activeId = rooms[0]?.id || null;
+    }
+    saveState();
+    closeModal();
+    renderRooms();
+    if (activeId) selectRoom(activeId);
+    else disconnect();
+  }
+
+  function addLog(text, type = "sys", sender = "") {
+    const chat = document.getElementById("chat");
+    const div = document.createElement("div");
+    div.className = `msg ${type}`;
+    if (sender && type !== "sys") {
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = sender;
+      div.appendChild(meta);
+    }
+    const body = document.createElement("div");
+    body.textContent = text;
+    div.appendChild(body);
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function disconnect() {
+    clearInterval(pingTimer);
+    if (ws) {
+      ws.onclose = null;
+      ws.close();
+      ws = null;
+    }
+    document.getElementById("statusDot").classList.remove("on");
+    document.getElementById("msgInput").disabled = true;
+    document.getElementById("sendBtn").disabled = true;
+  }
+
+  async function selectRoom(id) {
+    const room = rooms.find(x => x.id === id);
+    if (!room) return;
+
+    activeId = id;
+    saveState();
+    disconnect();
+
+    document.getElementById("chat").innerHTML = "";
+    document.getElementById("curName").textContent = room.name;
+    const roleBadge = document.getElementById("curRole");
+    roleBadge.textContent = room.role.toUpperCase();
+    roleBadge.className = `badge ${room.role}`;
+    roleBadge.style.display = "inline-block";
+    document.getElementById("curMaskedId").textContent = `ID: ${maskId(room.key)}`;
+    document.getElementById("copyRoBtn").style.display = "flex";
+
+    const finalKey = room.role === "ro"
+      ? (room.key.startsWith("ro_") ? room.key : "ro_" + await sha256(room.key))
+      : room.key;
+
+    ws = new WebSocket(WS_URL, ["auth", finalKey]);
+
+    ws.onopen = () => {
+      document.getElementById("statusDot").classList.add("on");
+      const canWrite = room.role === "rw";
+      document.getElementById("msgInput").disabled = !canWrite;
+      document.getElementById("sendBtn").disabled = !canWrite;
+      document.getElementById("msgInput").placeholder = canWrite ? "Nhập tin nhắn..." : "Chế độ chỉ đọc (RO)";
+      addLog(`Đã vào "${room.name}" (${room.role.toUpperCase()})`);
+      pingTimer = setInterval(() => { if (ws?.readyState === 1) ws.send("ping"); }, 25000);
+    };
+
+    ws.onmessage = (e) => {
+      if (e.data === "pong") return;
+      try {
+        const data = JSON.parse(e.data);
+        addLog(data.text, "other", data.sender || "Ẩn danh");
+      } catch {
+        addLog(e.data, "other", "Raw");
+      }
+    };
+
+    ws.onclose = () => {
+      clearInterval(pingTimer);
+      document.getElementById("statusDot").classList.remove("on");
+      document.getElementById("msgInput").disabled = true;
+      document.getElementById("sendBtn").disabled = true;
+      addLog("Mất kết nối máy chủ");
+    };
+  }
+
+  function sendMsg() {
+    const input = document.getElementById("msgInput");
+    const text = input.value.trim();
+    const sender = document.getElementById("nickInput").value.trim() || "User";
+    if (!text || !ws || ws.readyState !== 1) return;
+
+    ws.send(JSON.stringify({ sender, text }));
+    addLog(text, "me", sender);
+    input.value = "";
+  }
+
+  // Tự động vào phòng gần nhất khi mở trang
+  if (activeId && rooms.some(x => x.id === activeId)) {
+    selectRoom(activeId);
+  } else if (rooms.length > 0) {
+    selectRoom(rooms[0].id);
+  }
+</script>
+</body>
+</html>
